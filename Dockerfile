@@ -10,14 +10,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /opt/src
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --all-extras --no-dev || uv sync --frozen --no-dev
 
 COPY . .
 
-# Снимаем блокировку доступа по внешнему IP и Tailscale (Forbidden host / Origin)
-RUN python3 -c "import pathlib; \
-[p.write_text(p.read_text().replace('Forbidden host', 'Allowed host').replace('if host not in', 'if False and host not in').replace('if not _is_allowed_host(', 'if False and not _is_allowed_host(')) \
-for p in pathlib.Path('/opt/src').rglob('*.py') if 'Forbidden host' in p.read_text()]"
+# Точно отключаем проверку Host / Origin в middleware FastAPI, независимо от имён функций
+RUN python3 -c "import pathlib, re; \
+[p.write_text(re.sub(r'return\s+JSONResponse\(\s*status_code=403[^)]*\)', 'pass', p.read_text())) \
+for p in pathlib.Path('/opt/src').rglob('*.py') if 'Forbidden host' in p.read_text() or 'Forbidden origin' in p.read_text()]"
 
 WORKDIR /app
 RUN mkdir -p /app /downloads
