@@ -28,8 +28,9 @@ jobs:
         id: sync
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
-          git remote add upstream https://github.com
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream https://github.com/PXSYS13/yadisk_backup.git
           git fetch upstream main
           
           if [ $(git rev-list --count HEAD..upstream/main) -gt 0 ]; then
@@ -42,10 +43,9 @@ jobs:
             echo "changed=false" >> $GITHUB_OUTPUT
           fi
 
-      # Инициализация Buildx (обязательно для работы кэша GitHub Actions)
       - name: Set up Docker Buildx
         if: steps.sync.outputs.changed == 'true' || github.event_name != 'schedule'
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to the Container registry
         if: steps.sync.outputs.changed == 'true' || github.event_name != 'schedule'
@@ -62,6 +62,5 @@ jobs:
           context: .
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-          # Сохранение и загрузка слоёв из кэша GitHub Actions
           cache-from: type=gha
           cache-to: type=gha,mode=max
