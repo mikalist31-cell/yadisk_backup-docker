@@ -10,14 +10,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /opt/src
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --all-extras --no-dev || uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev && uv pip install --python /opt/src/.venv/bin/python numpy
 
 COPY . .
 
-# Точно отключаем проверку Host / Origin в middleware FastAPI, независимо от имён функций
-RUN python3 -c "import pathlib, re; \
-[p.write_text(re.sub(r'return\s+JSONResponse\(\s*status_code=403[^)]*\)', 'pass', p.read_text())) \
-for p in pathlib.Path('/opt/src').rglob('*.py') if 'Forbidden host' in p.read_text() or 'Forbidden origin' in p.read_text()]"
+RUN printf 'import webui\n\nasync def app(scope, receive, send):\n    if scope["type"] in ("http", "websocket"):\n        headers = [(k, b"localhost:8000" if k == b"host" else (b"http://localhost:8000" if k == b"origin" else v)) for k, v in scope.get("headers", [])]\n        scope["headers"] = headers\n    await webui.app(scope, receive, send)\n' > /opt/src/docker_entry.py
 
 WORKDIR /app
 RUN mkdir -p /app /downloads
@@ -30,4 +27,4 @@ ENV PATH="/opt/src/.venv/bin:$PATH" \
 
 EXPOSE 8000
 
-CMD ["uvicorn", "webui:app", "--app-dir", "/opt/src", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "docker_entry:app", "--app-dir", "/opt/src", "--host", "0.0.0.0", "--port", "8000"]
