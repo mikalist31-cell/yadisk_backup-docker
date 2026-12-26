@@ -35,7 +35,14 @@ jobs:
           
           if [ $(git rev-list --count HEAD..upstream/main) -gt 0 ]; then
             echo "Найдены обновления в оригинале. Вливаем..."
-            git merge upstream/main --no-edit
+            git merge upstream/main --no-commit --no-edit
+            
+            # Оставляем папку .github/workflows без изменений, чтобы избежать ошибки прав GITHUB_TOKEN
+            git reset HEAD -- .github/workflows/ 2>/dev/null || true
+            git checkout -- .github/workflows/ 2>/dev/null || true
+            git clean -fd .github/workflows/ 2>/dev/null || true
+            
+            git commit -m "Merge upstream/main (skip .github/workflows)"
             git push origin main
             echo "changed=true" >> $GITHUB_OUTPUT
           else
